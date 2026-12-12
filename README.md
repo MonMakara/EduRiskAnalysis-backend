@@ -1,57 +1,81 @@
 # EduRisk Analytics Backend API
 
-This is the Lab 08 FastAPI backend for EduRisk Analytics.
-
 ## Description
 
-This backend provides basic API endpoints for student records and dashboard summaries.
+EduRisk Analytics is a FastAPI backend for student risk
+monitoring and academic support.
 
-## Tools
+Lab 09 extends Lab 08 by adding Pydantic schemas,
+request body validation, and a POST risk-check endpoint.
+
+## Technologies
 
 - Python
 - FastAPI
+- Pydantic
 - Uvicorn
 - Swagger UI
 
-## How to Run
+## Installation
 
 ```bash
-uvicorn main:app --reload
+pip install -r requirements.txt
 ```
 
-## Local API URL
+## Run the Backend
 
-```text
-http://127.0.0.1:8000
+```bash
+uvicorn main:app --reload --port 8001
 ```
 
-## Swagger Documentation
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-## Endpoints
+## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | API home information |
+| GET | `/` | API information |
 | GET | `/students` | Get all students |
-| GET | `/summary` | Get dashboard summary |
-| GET | `/students/{student_id}` | Get one student by ID |
+| GET | `/summary` | Get student summary |
+| GET | `/students/{student_id}` | Get student by ID |
 | GET | `/courses/{course_name}` | Get students by course |
-| GET | `/filter-students` | Filter students using query parameters |
+| GET | `/filter-students` | Filter students |
+| POST | `/risk-check` | Validate input and check student risk |
 
-## Example Query URLs
+## Request Body Example
 
-```text
-/filter-students?course=Python
-/filter-students?risk_level=High%20Risk
-/filter-students?course=Web%20App&risk_level=High%20Risk
+```json
+{
+    "student_name": "Sok Dara",
+    "course": "Web App",
+    "score": 85,
+    "attendance": 90,
+    "study_hours": 12,
+    "notes": "Optional note"
+}
 ```
 
-## Course Note
+## Validation Rules
 
-This lab focuses on GET endpoints, routing, JSON responses, path parameters, query parameters, and Swagger UI.
+| Field | Type | Rule |
+|---|---|---|
+| student_name | string | Required, not empty |
+| course | string | Required, not empty |
+| score | integer | 0 to 100 |
+| attendance | integer | 0 to 100 |
+| study_hours | integer | 0 or greater |
+| notes | string or null | Optional |
 
-Pydantic schemas, POST requests, database integration, authentication, testing, and ML model serving will be covered in later labs.
+Invalid input returns HTTP 422.
+
+## Risk Rules
+
+- High Risk: score < 60 OR attendance < 70
+- Medium Risk: score < 75 OR attendance < 80
+- Low Risk: otherwise
+
+## Local API
+
+http://127.0.0.1:8001
+
+## Swagger Documentation
+
+http://127.0.0.1:8001/docs
