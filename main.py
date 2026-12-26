@@ -1,42 +1,82 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy import create_engine, Column, Integer, String
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker, declarative_base, Session
 
 app = FastAPI(
     title="EduRisk Analytics API",
-    description="A beginner FastAPI backend for EduRisk Analytics.",
+    description="A beginner FastAPI backend with SQLite database integration.",
     version="1.0.0"
 )
 
+# Database configuration
+DATABASE_URL = "sqlite:///./edurisk.db"
 
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False}
+)
+
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
+
+Base = declarative_base()
+
+
+# Database model
+class StudentDB(Base):
+    __tablename__ = "students"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(String, unique=True, index=True)
+    student_name = Column(String)
+    course = Column(String)
+    score = Column(Integer)
+    attendance = Column(Integer)
+    study_hours = Column(Integer)
+    risk_level = Column(String)
+
+
+Base.metadata.create_all(bind=engine)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+# Pydantic schemas
 class RiskCheckRequest(BaseModel):
-    student_name: str = Field(
-        min_length=1,
-        description="Student full name"
-    )
-    course: str = Field(
-        min_length=1,
-        description="Course name"
-    )
-    score: int = Field(
-        ge=0,
-        le=100,
-        description="Student score from 0 to 100"
-    )
+    student_name: str = Field(min_length=1, description="Student full name")
+    course: str = Field(min_length=1, description="Course name")
+    score: int = Field(ge=0, le=100, description="Student score from 0 to 100")
     attendance: int = Field(
-        ge=0,
-        le=100,
-        description="Attendance percentage from 0 to 100"
+        ge=0, le=100, description="Attendance percentage from 0 to 100"
     )
-    study_hours: int = Field(
-        ge=0,
-        description="Weekly study hours"
-    )
+    study_hours: int = Field(ge=0, description="Weekly study hours")
     notes: str | None = Field(
-        default=None,
-        description="Optional note about the student"
+        default=None, description="Optional note about the student"
     )
 
 
+class StudentCreate(BaseModel):
+    student_id: str = Field(min_length=1)
+    student_name: str = Field(min_length=1)
+    course: str = Field(min_length=1)
+    score: int = Field(ge=0, le=100)
+    attendance: int = Field(ge=0, le=100)
+    study_hours: int = Field(ge=0)
+    risk_level: str = Field(min_length=1)
+
+
+# Original sample data from Lab 09
 students = [
     {
         "student_id": "S001",
@@ -86,11 +126,42 @@ students = [
 ]
 
 
+# Seed initial database records
+def seed_students():
+    db = SessionLocal()
+    try:
+        if db.query(StudentDB).count() == 0:
+            sample_students_db = [
+                StudentDB(**student) for student in students
+            ]
+            db.add_all(sample_students_db)
+            db.commit()
+    finally:
+        db.close()
+
+
+seed_students()
+
+
+# Convert a database record into a dictionary for the API response
+def student_to_dict(student: StudentDB):
+    return {
+        "student_id": student.student_id,
+        "student_name": student.student_name,
+        "course": student.course,
+        "score": student.score,
+        "attendance": student.attendance,
+        "study_hours": student.study_hours,
+        "risk_level": student.risk_level
+    }
+
+
+# Lab 08 and Lab 09 endpoints
 @app.get("/")
 def home():
     return {
         "message": "EduRisk Analytics API is running",
-        "version": "Lab 09",
+        "version": "Lab 10",
         "status": "success",
         "available_endpoints": [
             "/students",
@@ -99,6 +170,8 @@ def home():
             "/courses/{course_name}",
             "/filter-students",
             "/risk-check",
+            "/db/students",
+            "/db/students/{student_id}",
             "/docs"
         ]
     }
@@ -220,4 +293,70 @@ def risk_check(data: RiskCheckRequest):
         "message": message,
         "recommendation": recommendation,
         "notes": data.notes
+    }
+
+
+# Lab 10 database endpoints
+@app.get("/db/students")
+def get_db_students(db: Session = Depends(get_db)):
+    records = db.query(StudentDB).order_by(StudentDB.id).all()
+
+    return {
+        "status": "success",
+        "count": len(records),
+        "students": [student_to_dict(student) for student in records]
+    }
+
+
+@app.get("/db/students/{student_id}")
+def get_db_student(student_id: str, db: Session = Depends(get_db)):
+    student = db.query(StudentDB).filter(
+        StudentDB.student_id == student_id
+    ).first()
+
+    if student is None:
+        return {
+            "status": "error",
+            "message": "Student not found"
+        }
+
+    return {
+        "status": "success",
+        "student": student_to_dict(student)
+    }
+
+
+@app.post("/db/students")
+def create_db_student(
+    data: StudentCreate,
+    db: Session = Depends(get_db)
+):
+    existing_student = db.query(StudentDB).filter(
+        StudentDB.student_id == data.student_id
+    ).first()
+
+    if existing_student:
+        return {
+            "status": "error",
+            "message": "Student ID already exists"
+        }
+
+    new_student = StudentDB(**data.model_dump())
+
+    try:
+        db.add(new_student)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return {
+            "status": "error",
+            "message": "Student ID already exists"
+        }
+
+    db.refresh(new_student)
+
+    return {
+        "status": "success",
+        "message": "Student created successfully",
+        "student": student_to_dict(new_student)
     }
