@@ -1,50 +1,21 @@
-# EduRisk Analytics Backend
+## Lab 10 Update: Database Integration
 
-A FastAPI backend for student academic risk analysis.
+In Lab 10, this backend was extended with SQLite database integration using SQLAlchemy.
 
-## Lab 10: Database Integration
+## Database
 
-Lab 10 adds a local SQLite database using SQLAlchemy. The database file is
-`edurisk.db`. The application creates the students table automatically and
-inserts five sample records if the table is empty.
-
-## Setup (Ubuntu/Linux)
-
-Run these commands from the project folder. If you already have a virtual
-environment from Lab 09, activate it and skip the creation command.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload
+```text
+SQLite database file:
+edurisk.db
 ```
 
-Open http://127.0.0.1:8000/docs for Swagger UI.
-
-If port 8000 is in use, run:
-
-```bash
-uvicorn main:app --reload --port 8001
-```
-
-## API Endpoints
+## New Database Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | / | API information |
-| GET | /students | Original sample students |
-| GET | /summary | Original sample summary |
-| GET | /students/{student_id} | Find an original sample student |
-| GET | /courses/{course_name} | Find original students by course |
-| GET | /filter-students | Filter original sample students |
-| POST | /risk-check | Calculate academic risk |
-| GET | /db/students | Read all database students |
-| GET | /db/students/{student_id} | Read a database student |
-| POST | /db/students | Create a database student |
-
-The original Lab 09 endpoints still use the original sample list, while
-`/db/students` endpoints use SQLite. The risk-check endpoint does not save data.
+| GET | `/db/students` | Read all students from database |
+| GET | `/db/students/{student_id}` | Read one student from database |
+| POST | `/db/students` | Add a new student to database |
 
 ## New Student Request Body
 
@@ -64,38 +35,16 @@ The original Lab 09 endpoints still use the original sample list, while
 
 | Field | Type | Rule |
 |---|---|---|
-| student_id | string | Required, nonempty, unique |
-| student_name | string | Required, nonempty |
-| course | string | Required, nonempty |
-| score | integer | 0 to 100 |
-| attendance | integer | 0 to 100 |
-| study_hours | integer | 0 or greater |
-| risk_level | string | Required, nonempty |
+| `student_id` | string | required, unique |
+| `student_name` | string | required, not empty |
+| `course` | string | required, not empty |
+| `score` | integer | 0 to 100 |
+| `attendance` | integer | 0 to 100 |
+| `study_hours` | integer | 0 or greater |
+| `risk_level` | string | required |
 
-## Test Database Persistence
+## Swagger Documentation
 
-1. Open GET /db/students and confirm the five original students exist on a fresh database.
-2. Open GET /db/students/S001.
-3. Use POST /db/students to create S006 using the example above.
-4. Check GET /db/students/S006.
-5. Stop the server (Ctrl+C) and restart it.
-6. Check GET /db/students/S006 again.
-7. Try creating S006 again. The API should reject the duplicate.
-8. Try creating S007 with score 150. The API should return HTTP 422.
-
-## Required Screenshots
-
-Save your own screenshots in the screenshots folder:
-
-- lab10_db_students.png
-- lab10_db_student_s001.png
-- lab10_create_student.png
-- lab10_student_persist_after_restart.png
-- lab10_swagger_db_endpoints.png
-- lab10_edurisk_db_file.png
-
-## Submission
-
-Include main.py, requirements.txt, README.md, .gitignore, edurisk.db and the
-screenshots folder. Do not include the virtual environment or cache files.
-Name the submission studentid_name_lab10.zip and submit the GitHub repository URL.
+```text
+http://127.0.0.1:8000/docs
+```
